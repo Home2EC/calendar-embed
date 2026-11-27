@@ -4,47 +4,112 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2-Month Calendar</title>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: transparent; font-family: sans-serif; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #ffffff;
+      color: #202124;
+      padding: 8px;
+    }
     .grid {
       display: flex;
-      gap: 16px;
+      gap: 20px;
       flex-wrap: wrap;
       width: 100%;
     }
-    iframe {
-      border: 0;
-      flex: 1 1 420px;
-      height: 560px;
+    .cal-box {
+      flex: 1 1 380px;
+      min-width: 300px;
+    }
+    .fc .fc-toolbar-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .fc .fc-button {
+      padding: 4px 8px;
+      font-size: 0.85rem;
+    }
+    .fc-event {
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-size: 0.8rem;
+    }
+    #status {
+      font-size: 0.85rem;
+      color: #b00020;
+      margin-bottom: 8px;
+      display: none;
     }
   </style>
 </head>
 <body>
+  <div id="status"></div>
   <div class="grid">
-    <iframe id="cal-1" scrolling="no"></iframe>
-    <iframe id="cal-2" scrolling="no"></iframe>
+    <div class="cal-box"><div id="cal-1"></div></div>
+    <div class="cal-box"><div id="cal-2"></div></div>
   </div>
 
   <script>
-    (function () {
-      const calId = "a3753d3f511f06f150b9c3cf9c96d4e14fb9d08ab8cdf8993185602f8110e826%://google.com";
-      const tz = "America%2FChicago";
-      const base = `https://google.com{calId}&ctz=${tz}&mode=MONTH&showTitle=0&showPrint=0&showTabs=0&showCalendars=0`;
+    document.addEventListener("DOMContentLoaded", async function () {
+      const calId = "a3753d3f511f06f150b9c3cf9c96d4e14fb9d08ab8cdf8993185602f8110e826@://google.com";
+      const icsUrl = `https://google.com{encodeURIComponent(calId)}/public/basic.ics`;
+      const proxyUrl = `https://corsproxy.io{encodeURIComponent(icsUrl)}`;
 
       const now = new Date();
-      const y1 = now.getFullYear(), m1 = now.getMonth();
-      const y2 = m1 === 11 ? y1 + 1 : y1, m2 = (m1 + 1) % 12;
+      const firstOfCurrent = new Date(now.getFullYear(), now.getMonth(), 1);
+      const firstOfNext = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
-      const pad = n => String(n).padStart(2, "0");
-      const range = (y, m) => {
-        const lastDay = new Date(y, m + 1, 0).getDate();
-        return `${y}${pad(m + 1)}01/${y}${pad(m + 1)}${pad(lastDay)}`;
+      let eventsConfig = {
+        url: proxyUrl,
+        format: "ics"
       };
 
-      document.getElementById("cal-1").src = `${base}&dates=${range(y1, m1)}`;
-      document.getElementById("cal-2").src = `${base}&dates=${range(y2, m2)}`;
-    })();
+      const commonOptions = {
+        initialView: "dayGridMonth",
+        timeZone: "local",
+        height: "auto",
+        fixedWeekCount: false,
+        headerToolbar: {
+          left: "title",
+          center: "",
+          right: "prev,next"
+        },
+        events: eventsConfig,
+        eventColor: "#1a73e8",
+        eventClick: function (info) {
+          info.jsEvent.preventDefault();
+          if (info.event.url) {
+            window.open(info.event.url, "_blank");
+          } else {
+            const start = info.event.start ? info.event.start.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+            alert(`${info.event.title}\n${start}${info.event.extendedProps.description ? "\n\n" + info.event.extendedProps.description : ""}`);
+          }
+        },
+        eventSourceFailure: function () {
+          const status = document.getElementById("status");
+          status.style.display = "block";
+          status.textContent = "Unable to load events. Please ensure the Google Calendar is set to 'Make available to public'.";
+        }
+      };
+
+      const cal1 = new FullCalendar.Calendar(document.getElementById("cal-1"), {
+        ...commonOptions,
+        initialDate: firstOfCurrent
+      });
+
+      const cal2 = new FullCalendar.Calendar(document.getElementById("cal-2"), {
+        ...commonOptions,
+        initialDate: firstOfNext
+      });
+
+      cal1.render();
+      cal2.render();
+    });
   </script>
 </body>
 </html>
